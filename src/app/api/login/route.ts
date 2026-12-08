@@ -260,12 +260,12 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    // 数据库 / redis 模式——校验用户名并尝试连接数据库
-    const { username, password, turnstileToken } = await req.json();
-
-    if (!username || typeof username !== 'string') {
-      return NextResponse.json({ error: '用户名不能为空' }, { status: 400 });
-    }
+    // 数据库 / redis 模式——支持普通观众仅输密码（默认映射为 viewer 账号）
+    const { username: rawUsername, password, turnstileToken } = await req.json();
+    const username =
+      typeof rawUsername === 'string' && rawUsername.trim()
+        ? rawUsername.trim()
+        : 'viewer';
     if (!password || typeof password !== 'string') {
       return NextResponse.json({ error: '密码不能为空' }, { status: 400 });
     }
