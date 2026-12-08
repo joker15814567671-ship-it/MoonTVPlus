@@ -101,6 +101,7 @@ function LoginPageClient() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [shouldAskUsername, setShouldAskUsername] = useState(false);
+  const [adminMode, setAdminMode] = useState(false);
   const [rememberPassword, setRememberPassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -114,11 +115,14 @@ function LoginPageClient() {
 
   const { siteName } = useSite();
 
-  // 处理URL中的error参数
+  // 处理URL中的error与admin参数
   useEffect(() => {
     const errorParam = searchParams.get('error');
     if (errorParam) {
       setError(decodeURIComponent(errorParam));
+    }
+    if (searchParams.get('admin') === '1') {
+      setAdminMode(true);
     }
   }, [searchParams]);
 
@@ -163,8 +167,9 @@ function LoginPageClient() {
           if (credentials.password) {
             setPassword(credentials.password);
           }
-          if (credentials.username && shouldAsk) {
+          if (credentials.username && credentials.username !== 'viewer' && shouldAsk) {
             setUsername(credentials.username);
+            setAdminMode(true);
           }
           setRememberPassword(true);
         } catch (error) {
@@ -213,11 +218,13 @@ function LoginPageClient() {
     }
   }, [turnstileLoaded, siteConfig]);
 
+  const showUsernameField = shouldAskUsername && adminMode;
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
 
-    if (!password || (shouldAskUsername && !username)) return;
+    if (!password || (showUsernameField && !username)) return;
 
     // 检查Turnstile验证
     if (siteConfig?.LoginRequireTurnstile && !turnstileToken) {
@@ -232,7 +239,7 @@ function LoginPageClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           password,
-          ...(shouldAskUsername ? { username } : {}),
+          ...(showUsernameField ? { username } : { username: 'viewer' }),
           ...(siteConfig?.LoginRequireTurnstile ? { turnstileToken } : {}),
         }),
       });
@@ -242,7 +249,7 @@ function LoginPageClient() {
         if (rememberPassword) {
           const credentials: any = { password };
           // 如果需要用户名且有用户名，就保存用户名
-          if (shouldAskUsername && username) {
+          if (showUsernameField && username) {
             credentials.username = username;
           }
           localStorage.setItem('rememberedCredentials', JSON.stringify(credentials));
@@ -354,7 +361,7 @@ function LoginPageClient() {
           {siteName}
         </h1>
         <form onSubmit={handleSubmit} className='space-y-8'>
-          {shouldAskUsername && (
+          {showUsernameField && (
             <div>
               <label htmlFor='username' className='sr-only'>
                 用户名
@@ -437,7 +444,7 @@ function LoginPageClient() {
           <button
             type='submit'
             disabled={
-              !password || loading || (shouldAskUsername && !username) ||
+              !password || loading || (showUsernameField && !username) ||
               (siteConfig?.LoginRequireTurnstile && !turnstileToken)
             }
             className='inline-flex w-full justify-center rounded-lg bg-green-600 py-3 text-base font-semibold text-white shadow-lg transition-all duration-200 hover:from-green-600 hover:to-blue-600 disabled:cursor-not-allowed disabled:opacity-50'
@@ -445,8 +452,24 @@ function LoginPageClient() {
             {loading ? '登录中...' : '登录'}
           </button>
 
+          {/* 管理员/普通观众登录切换 */}
+          {shouldAskUsername && (
+            <div className='text-center'>
+              <button
+                type='button'
+                onClick={() => {
+                  setAdminMode((prev) => !prev);
+                  setError(null);
+                }}
+                className='text-xs text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors'
+              >
+                {adminMode ? '← 返回观众密码登录' : '管理员 / 账号登录'}
+              </button>
+            </div>
+          )}
+
           {/* 注册按钮 */}
-          {siteConfig?.EnableRegistration && shouldAskUsername && (
+          {siteConfig?.EnableRegistration && showUsernameField && (
             <div className='text-center'>
               <button
                 type='button'
@@ -460,7 +483,7 @@ function LoginPageClient() {
         </form>
 
         {/* 第三方登录区域 */}
-        {shouldAskUsername && (telegramLoginEnabled || siteConfig?.EnableOIDCLogin) && (
+        {showUsernameField && (telegramLoginEnabled || siteConfig?.EnableOIDCLogin) && (
           <div className='mt-6'>
             <div className='relative'>
               <div className='absolute inset-0 flex items-center'>
