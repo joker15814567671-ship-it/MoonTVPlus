@@ -1319,6 +1319,19 @@ export async function getAvailableApiSites(
     config.SourceConfig.filter((s) => !s.disabled)
   );
 
+  if (specialOnly) {
+    if (!user) {
+      return [];
+    }
+    const isOwner = user === process.env.USERNAME;
+    if (!isOwner && user !== 'joker') {
+      const checkUser = await db.getUserInfoV2(user);
+      if (!checkUser || (checkUser.role !== 'admin' && checkUser.role !== 'owner')) {
+        return [];
+      }
+    }
+  }
+
   if (!user) {
     return allApiSites;
   }
