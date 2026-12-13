@@ -297,23 +297,59 @@ export default function PansouSearch({
     setSelectedType('all');
 
     try {
-      const response = await fetch('/api/pansou/search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          keyword: currentKeyword,
-          cloud_types: cloudTypes,
-        }),
-      });
+      let data: PansouSearchResult | null = null;
+      let serverErrMsg = '';
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || '搜索失败');
+      try {
+        const response = await fetch('/api/pansou/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            keyword: currentKeyword,
+            cloud_types: cloudTypes,
+          }),
+        });
+
+        if (response.ok) {
+          data = await response.json();
+        } else {
+          const errorData = await response.json().catch(() => ({}));
+          serverErrMsg = errorData.error || '搜索失败';
+          if (response.status === 401 || response.status === 403) {
+            throw new Error(serverErrMsg);
+          }
+        }
+      } catch (innerErr: any) {
+        if (serverErrMsg && innerErr?.message === serverErrMsg) {
+          throw innerErr;
+        }
+        serverErrMsg = innerErr?.message || '服务端代理请求失败';
       }
 
-      const data: PansouSearchResult = await response.json();
+      if (!data) {
+        const directBody: Record<string, unknown> = {
+          kw: currentKeyword,
+          res: 'merge',
+        };
+        if (cloudTypes && cloudTypes.length > 0) {
+          directBody.cloud_types = cloudTypes;
+        }
+        const directRes = await fetch('https://so.252035.xyz/api/search', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(directBody),
+        });
+        if (!directRes.ok) {
+          throw new Error(serverErrMsg || '网盘搜索请求失败');
+        }
+        const directJson = await directRes.json();
+        data = (directJson?.data || directJson) as PansouSearchResult;
+      }
+
       setResults(data);
     } catch (err: any) {
       const errorMsg = err.message || '搜索失败，请检查配置';
