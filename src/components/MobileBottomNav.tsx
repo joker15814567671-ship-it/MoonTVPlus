@@ -2,10 +2,13 @@
 
 'use client';
 
-import { Blend, Cat, Clover, Container, Film, Globe, Home, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
+import { Blend, Cat, Clover, Container, Film, Flame, Globe, Home, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+
+import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
+import { SPECIAL_SOURCE_PATH } from '@/lib/special-source.client';
 
 import { useWatchRoomContextSafe } from './WatchRoomProvider';
 
@@ -142,7 +145,20 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
       });
     }
 
-    // 特殊源入口不在导航展示，只能手动访问 /under
+    // 仅 joker 及管理员账号展示专属「成人专区」分类（普通观众 xiang 完全不可见）
+    const authInfo = getAuthInfoFromBrowserCookie();
+    if (
+      authInfo &&
+      (authInfo.username === 'joker' ||
+        authInfo.role === 'owner' ||
+        authInfo.role === 'admin')
+    ) {
+      items.push({
+        icon: Flame,
+        label: '成人专区',
+        href: SPECIAL_SOURCE_PATH,
+      });
+    }
 
     setNavItems(items);
   }, [watchRoomContext?.isEnabled]);
@@ -156,6 +172,8 @@ const MobileBottomNav = ({ activePath }: MobileBottomNavProps) => {
 
     return (
       decodedActive === decodedItemHref ||
+      (decodedItemHref === SPECIAL_SOURCE_PATH &&
+        decodedActive.startsWith(SPECIAL_SOURCE_PATH)) ||
       (decodedActive.startsWith('/douban') &&
         decodedActive.includes(`type=${typeMatch}`))
     );
