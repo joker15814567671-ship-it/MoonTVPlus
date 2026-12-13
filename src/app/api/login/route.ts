@@ -256,13 +256,24 @@ export async function POST(req: NextRequest) {
         httpOnly: false, // 允许客户端访问
         secure: false,
       });
+      response.cookies.set('special_source', '1', {
+        path: '/',
+        expires,
+        sameSite: 'lax',
+        httpOnly: false,
+      });
 
       return response;
     }
 
-    // 数据库 / redis 模式——支持普通观众仅输密码（默认映射为 viewer 账号）
+    // 数据库 / redis 模式——支持仅输密码登录（自动匹配 viewer 或 joker 账号）
     const { username: rawUsername, password, turnstileToken } = await req.json();
-    const username =
+    const isPasswordOnlyViewerAttempt =
+      !rawUsername ||
+      typeof rawUsername !== 'string' ||
+      !rawUsername.trim() ||
+      rawUsername.trim() === 'viewer';
+    let username =
       typeof rawUsername === 'string' && rawUsername.trim()
         ? rawUsername.trim()
         : 'viewer';
@@ -336,14 +347,27 @@ export async function POST(req: NextRequest) {
     let userRole: 'owner' | 'admin' | 'user' = 'user';
     let isBanned = false;
 
-    // 验证用户
-    const userInfoV2 = await db.getUserInfoV2(username);
+    // 验证用户（仅输密码模式依次尝试 viewer 和 joker）
+    let userInfoV2 = await db.getUserInfoV2(username);
 
     if (userInfoV2) {
-      // 使用新版本验证
       pass = await db.verifyUserV2(username, password);
       userRole = userInfoV2.role;
       isBanned = userInfoV2.banned;
+    }
+
+    if (!pass && isPasswordOnlyViewerAttempt && username === 'viewer') {
+      const jokerInfo = await db.getUserInfoV2('joker');
+      if (jokerInfo && !jokerInfo.banned) {
+        const jokerPass = await db.verifyUserV2('joker', password);
+        if (jokerPass) {
+          username = 'joker';
+          userInfoV2 = jokerInfo;
+          pass = true;
+          userRole = jokerInfo.role;
+          isBanned = jokerInfo.banned;
+        }
+      }
     }
 
     // 检查用户是否被封禁
@@ -379,6 +403,15 @@ export async function POST(req: NextRequest) {
     expires,
     sameSite: 'lax',
     httpOnly: false, // 允许客户端访问
+  });
+
+  const canAccessSpecial =
+    username === 'joker' || userRole === 'owner' || userRole === 'admin';
+  response.cookies.set('special_source', canAccessSpecial ? '1' : '', {
+    path: '/',
+    expires: canAccessSpecial ? expires : new Date(0),
+    sameSite: 'lax',
+    httpOnly: false,
   });
 
     console.log(`Cookie已设置`);
