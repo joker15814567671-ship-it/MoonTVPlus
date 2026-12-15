@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Blend, Cat, Clover, Container, Film, Flame, Globe, Home, Menu, Search, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
+import { Blend, Cat, Clover, Container, Film, Globe, Home, Menu, Search, Star, Tv, TvMinimalPlay, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
@@ -14,7 +14,6 @@ import {
   useState,
 } from 'react';
 
-import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { SPECIAL_SOURCE_PATH } from '@/lib/special-source.client';
 
 import { useSite } from './SiteProvider';
@@ -242,20 +241,7 @@ const Sidebar = ({ onToggle, activePath = '/' }: SidebarProps) => {
       });
     }
 
-    // 仅 joker 及管理员账号展示专属「成人专区」分类（普通观众 xiang 完全不可见）
-    const authInfo = getAuthInfoFromBrowserCookie();
-    if (
-      authInfo &&
-      (authInfo.username === 'joker' ||
-        authInfo.role === 'owner' ||
-        authInfo.role === 'admin')
-    ) {
-      items.push({
-        icon: Flame,
-        label: '成人专区',
-        href: SPECIAL_SOURCE_PATH,
-      });
-    }
+    // 特殊源入口不在导航展示，只能手动访问 /under
 
     setMenuItems(items);
   }, [watchRoomContext?.isEnabled]);
