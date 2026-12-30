@@ -123,7 +123,8 @@ jobs:
           append_var "NEXT_PUBLIC_ENABLE_OFFLINE_DOWNLOAD" "${{ secrets.NEXT_PUBLIC_ENABLE_OFFLINE_DOWNLOAD }}"
           append_var "NEXT_PUBLIC_ENABLE_SOURCE_SEARCH" "${{ secrets.NEXT_PUBLIC_ENABLE_SOURCE_SEARCH }}"
           append_var "USERNAME" "${{ secrets.USERNAME }}"
-          append_var "PASSWORD" "${{ secrets.PASSWORD }}"
+          # PASSWORD 已在 Cloudflare Worker 中配置为加密密钥（Secret），禁止作为明文 [vars] 写入 wrangler.toml
+          # append_var "PASSWORD" "${{ secrets.PASSWORD }}"
           append_var "UPSTASH_URL" "${{ secrets.UPSTASH_URL }}"
           append_var "UPSTASH_TOKEN" "${{ secrets.UPSTASH_TOKEN }}"
           append_var "TMDB_API_KEY" "${{ secrets.TMDB_API_KEY }}"
